@@ -1,0 +1,73 @@
+{% load static %}<!doctype html>
+<html lang="en-ZA"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Forex Decision Desk</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&display=swap">
+<link rel="stylesheet" href="{% static 'dashboard/css/app.css' %}">
+</head><body>
+<header class="topbar">
+  <div class="brand"><span class="eyebrow">Johannesburg · SAST</span><h1>Forex Decision Desk</h1></div>
+  <div class="clock"><div id="clock-time">--:--:--</div><div id="clock-session" class="chip">…</div></div>
+  <div class="controls">
+    <label>Timeframe <select id="tf-select"></select></label>
+    <button class="btn primary" id="scan-btn">Scan market</button>
+    <form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="btn" type="submit">Sign out ({{ request.user.username }})</button></form>
+  </div>
+</header>
+<p class="disclaimer" role="note">Decision support only. Signals come from fixed rules and are not guarantees or financial advice. Past results do not predict future results.</p>
+<nav class="tabs" role="tablist">
+  <button role="tab" class="tab active" data-tab="market">Market</button>
+  <button role="tab" class="tab" data-tab="backtest">Backtest</button>
+  <button role="tab" class="tab" data-tab="validation">Validation</button>
+  <button role="tab" class="tab" data-tab="system">System &amp; data</button>
+</nav>
+<div id="toast" class="toast" role="status" hidden></div>
+
+<section id="tab-market" class="panel-tab">
+  <div class="market-grid">
+    <aside class="card rank">
+      <h2>Ranked opportunities</h2><p class="muted small" id="rank-meta"></p>
+      <ol id="rank-list" class="rank-list"></ol>
+    </aside>
+    <div class="card chart-card">
+      <div class="chart-head"><h2 id="chart-title">Select a pair</h2><div id="chart-legend" class="legend"></div></div>
+      <div id="chart"></div>
+      <div id="signal-strip" class="signal-strip"></div>
+    </div>
+    <aside class="side">
+      <div class="card" id="ticket"><h2>Trade plan</h2><p class="muted">Select a pair from the ranking.</p></div>
+      <div class="card" id="explain"><h2>Analyst explanation</h2><p class="muted">Select a pair to read the evidence.</p></div>
+    </aside>
+  </div>
+</section>
+
+<section id="tab-backtest" class="panel-tab" hidden>
+  <div class="card">
+    <h2>Backtest</h2>
+    <p class="muted small">Replays the rule engine over stored real candles. Entry at the next bar's open, spread paid, stop assumed first if both levels touch in one bar, one trade at a time.</p>
+    <div class="form-row" id="bt-form"></div>
+    <div id="bt-out"></div>
+  </div>
+</section>
+
+<section id="tab-validation" class="panel-tab" hidden>
+  <div class="card"><h2>Validation</h2><div class="form-row" id="val-form"></div><div id="val-out"></div></div>
+  <div class="card"><h2>Live forward test</h2><div id="fwd-out"></div></div>
+  <div class="card"><h2>Machine-learning model</h2><div id="ml-out"></div></div>
+</section>
+
+<section id="tab-system" class="panel-tab" hidden>
+  <div class="card"><h2>Market sessions (SAST)</h2><div id="sessions-out"></div></div>
+  <div class="card"><h2>Data freshness</h2><div id="data-out"></div></div>
+</section>
+
+{{ config|json_script:"app-config" }}
+<script src="https://unpkg.com/lightweight-charts@4.2.0/dist/lightweight-charts.standalone.production.js"></script>
+<script src="{% static 'dashboard/js/format.js' %}"></script>
+<script src="{% static 'dashboard/js/api.js' %}"></script>
+<script src="{% static 'dashboard/js/chart.js' %}"></script>
+<script src="{% static 'dashboard/js/market.js' %}"></script>
+<script src="{% static 'dashboard/js/analysis.js' %}"></script>
+<script src="{% static 'dashboard/js/app.js' %}"></script>
+</body></html>

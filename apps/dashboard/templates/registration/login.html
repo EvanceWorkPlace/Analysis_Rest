@@ -1,0 +1,17 @@
+{% load static %}<!doctype html>
+<html lang="en-ZA"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sign in · Forex Decision Desk</title>
+<link rel="stylesheet" href="{% static 'dashboard/css/app.css' %}"></head>
+<body class="login-body">
+<main class="login-card">
+  <p class="eyebrow">Johannesburg · SAST</p>
+  <h1>Forex Decision Desk</h1>
+  <p class="muted">Decision support for analysts. Not an automated trading bot, not financial advice.</p>
+  <form method="post">{% csrf_token %}
+    {% if form.errors %}<p class="error" role="alert">Username or password is incorrect.</p>{% endif %}
+    <label>Username<input name="username" autocomplete="username" required autofocus></label>
+    <label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+    <input type="hidden" name="next" value="{{ next }}">
+    <button class="btn primary" type="submit">Sign in</button>
+  </form>
+</main></body></html>
