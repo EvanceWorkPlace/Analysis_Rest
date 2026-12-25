@@ -108,8 +108,12 @@
     const out = clear(document.getElementById('ml-out'));
     try {
       const d = await Api.get('/api/ml/models/');
-      if (!d.models.length) { out.append(h('p', { class: 'muted' }, 'No model trained. Until a model passes the out-of-sample checks, no ML probability is shown anywhere.')); return; }
-      out.append(table(['Model', 'Approved', 'Active', 'Test AUC', 'Test setups', 'Why not approved'], d.models.map((m) => [m.name, m.approved ? 'yes' : 'no', m.active ? 'yes' : '',
+      out.append(h('p', { class: 'muted small' }, 'Training needs at least 400 labelled setups, then must pass out-of-sample checks before a model is used. Candle count alone is not the setup count.'));
+      if (!d.models.length) {
+        out.append(h('p', { class: 'muted' }, 'No training run recorded. After importing sufficient candle history, run `python manage.py train_model --timeframe 1h`. No ML probability is used until a model is approved.'));
+        return;
+      }
+      out.append(table(['Model', 'Training setups', 'Approved', 'Active', 'Test AUC', 'Test setups', 'Why not approved'], d.models.map((m) => [m.name, m.report.samples ?? '—', m.approved ? 'yes' : 'no', m.active ? 'yes' : '',
         m.report.test ? Fx.num(m.report.test.roc_auc, 3) : '—', m.report.test ? m.report.test.n : '—', (m.report.reasons || []).join(' ')])));
     } catch (e) { out.append(h('p', { class: 'error' }, e.message)); }
   }
@@ -122,7 +126,9 @@
         h('p', { class: 'muted small' }, `Now: ${d.clock.sast} SAST · ${d.clock.session}${d.clock.market_open ? '' : ' · market closed'}. Session hours are approximate and shift about an hour with northern-hemisphere daylight saving.`));
       const q = clear(document.getElementById('data-out'));
       q.append(table(['Pair', 'Candles', 'Latest bar (SAST)', 'Age (bars)', 'Status'], d.data.map((x) => [x.pair, x.count, x.last ? Fx.sast(x.last) : '—', x.age_in_bars != null ? Fx.num(x.age_in_bars, 1) : '—',
-        !x.count ? 'No data' : x.stale ? 'Stale' : x.usable ? 'OK' : 'Too little history'])), h('p', { class: 'muted small' }, d.ml.note + ' LLM provider: ' + d.llm_provider + '.'));
+        !x.count ? 'No data' : x.stale ? 'Stale' : x.usable ? 'OK' : 'Too little history'])),
+        h('p', { class: 'muted small' }, d.ml.note + ' LLM provider: ' + d.llm_provider + '.'),
+        h('p', { class: 'muted small' }, `Price feeds configured: Twelve Data ${d.market_data.twelvedata_configured ? 'yes' : 'no (TWELVE_DATA_API_KEY)'} · Deriv ${d.market_data.deriv_configured ? 'numeric app ID set' : 'missing or invalid DERIV_APP_ID (numeric ID required)'}.`));
     } catch (e) { toast(e.message, 'error'); }
   }
 

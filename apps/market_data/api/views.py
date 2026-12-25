@@ -2,7 +2,8 @@ from django.conf import settings
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from apps.analysis.config import FOREX_PAIRS, TIMEFRAME_MINUTES, pip_size, assumed_spread_pips
+from apps.analysis.config import TIMEFRAME_MINUTES, pip_size, assumed_spread_pips
+from apps.market_data.services.catalog import get_market_catalog
 from ..services.quality import data_quality
 from ..services.repository import load_candles
 from .validators import clean_int, clean_pair, clean_timeframe
@@ -10,10 +11,14 @@ from .validators import clean_int, clean_pair, clean_timeframe
 
 class PairsView(APIView):
     def get(self, request):
+        catalog = get_market_catalog(refresh=request.query_params.get("refresh") == "1")
+        symbols = sorted({item["symbol"] for group in catalog["markets"] for item in group["symbols"]})
         return Response({
             "pairs": [{"pair": p, "active": p in settings.ACTIVE_PAIRS, "pip_size": pip_size(p),
                        "assumed_spread_pips": assumed_spread_pips(p), "zar": p.endswith("/ZAR") or p.startswith("ZAR/")}
-                      for p in FOREX_PAIRS],
+                      for p in symbols],
+            "markets": catalog["markets"], "catalog_source": catalog["source"],
+            "catalog_error": catalog["error"],
             "timeframes": list(TIMEFRAME_MINUTES), "scan_timeframe": settings.SCAN_TIMEFRAME,
         })
 

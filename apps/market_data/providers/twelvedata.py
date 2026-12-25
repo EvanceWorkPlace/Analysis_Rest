@@ -51,7 +51,9 @@ class TwelveDataProvider:
             resp.raise_for_status()
             payload = resp.json()
         except (requests.RequestException, ValueError) as exc:
-            raise ProviderError(f"Request failed for {pair} {timeframe}: {exc}") from exc
+            status = getattr(getattr(exc, "response", None), "status_code", None)
+            detail = f"HTTP {status}" if status else exc.__class__.__name__
+            raise ProviderError(f"Request failed for {pair} {timeframe} ({detail}).") from None
         return self.parse(payload, timeframe)
 
     @staticmethod
@@ -64,7 +66,10 @@ class TwelveDataProvider:
         df["time"] = pd.to_datetime(df["datetime"], utc=True)
         for col in ("open", "high", "low", "close"):
             df[col] = pd.to_numeric(df[col], errors="coerce")
-        df["volume"] = pd.to_numeric(df.get("volume", 0), errors="coerce").fillna(0)
+        if "volume" in df:
+            df["volume"] = pd.to_numeric(df["volume"], errors="coerce").fillna(0)
+        else:
+            df["volume"] = 0
         df = df.set_index("time")[["open", "high", "low", "close", "volume"]].sort_index()
         df = df[~df.index.duplicated(keep="last")].dropna(subset=["open", "high", "low", "close"])
         now = now or pd.Timestamp.now(tz="UTC")
@@ -72,7 +77,15 @@ class TwelveDataProvider:
         return df[closed]
 
 
-def get_provider():
+def get_provider(pair: str | None = None):
+    from apps.analysis.config import DERIV_PAIRS
+    from apps.market_data.services.catalog import SYMBOL_CACHE_KEY
+    from django.core.cache import cache
+
+    if pair in DERIV_PAIRS or pair in cache.get(SYMBOL_CACHE_KEY, []):
+        from .deriv import DerivProvider
+
+        return DerivProvider()
     if settings.FOREX_DATA_PROVIDER == "twelvedata":
         return TwelveDataProvider()
     raise ProviderError(f"Unknown provider {settings.FOREX_DATA_PROVIDER}")

@@ -31,7 +31,7 @@ def analyse(pair: str, timeframe: str, cfg: SignalConfig | None = None, max_bars
     age_bars = (now - pd.Timestamp(sig["bar_close_time"])) / step
     sig["data_age_bars"] = round(float(age_bars), 2)
     if age_bars > settings.STALE_AFTER_BARS:
-        closed = not bool(market_open_mask(pd.DatetimeIndex([now]))[0])
+        closed = not bool(market_open_mask(pd.DatetimeIndex([now]), pair)[0])
         sig = _to_wait(sig, "market_closed" if closed else "stale_data",
                        "Market is closed; showing the last completed bar." if closed else None)
 

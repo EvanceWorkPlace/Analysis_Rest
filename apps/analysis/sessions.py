@@ -7,7 +7,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
-from .config import SAST_TZ, SESSIONS_UTC, SESSION_PRIOR
+from .config import DERIV_24_7_PAIRS, SAST_TZ, SESSIONS_UTC, SESSION_PRIOR
 
 SAST = ZoneInfo(SAST_TZ)
 
@@ -27,13 +27,17 @@ def _in_session(hour: np.ndarray, start: int, end: int) -> np.ndarray:
     return (hour >= start) & (hour < end) if start < end else (hour >= start) | (hour < end)
 
 
-def market_open_mask(index: pd.DatetimeIndex) -> np.ndarray:
+def market_open_mask(index: pd.DatetimeIndex, pair: str | None = None) -> np.ndarray:
     """FX is open from Sunday 22:00 UTC until Friday 22:00 UTC."""
+    if pair in DERIV_24_7_PAIRS:
+        return np.ones(len(index), dtype=bool)
     dow, hour = index.dayofweek.to_numpy(), index.hour.to_numpy()
     return ((dow < 4) | ((dow == 4) & (hour < 22)) | ((dow == 6) & (hour >= 22)))
 
 
-def session_labels(index: pd.DatetimeIndex) -> np.ndarray:
+def session_labels(index: pd.DatetimeIndex, pair: str | None = None) -> np.ndarray:
+    if pair in DERIV_24_7_PAIRS:
+        return np.full(len(index), "Synthetic 24/7", dtype=object)
     hour = index.hour.to_numpy()
     act = {name: _in_session(hour, *hrs) for name, hrs in SESSIONS_UTC.items()}
     label = np.full(len(index), "Off-hours", dtype=object)
@@ -43,12 +47,14 @@ def session_labels(index: pd.DatetimeIndex) -> np.ndarray:
     label[act["London"]] = "London"
     label[act["Tokyo"] & act["London"]] = "Tokyo-London"
     label[act["London"] & act["New York"]] = "London-New York"
-    label[~market_open_mask(index)] = "Closed"
+    label[~market_open_mask(index, pair)] = "Closed"
     return label
 
 
-def rollover_mask(index: pd.DatetimeIndex) -> np.ndarray:
+def rollover_mask(index: pd.DatetimeIndex, pair: str | None = None) -> np.ndarray:
     """Daily rollover window (21:00-23:00 UTC), when spreads typically widen."""
+    if pair in DERIV_24_7_PAIRS:
+        return np.zeros(len(index), dtype=bool)
     hour = index.hour.to_numpy()
     return (hour >= 21) & (hour < 23)
 

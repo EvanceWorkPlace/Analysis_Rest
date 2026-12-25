@@ -1,11 +1,12 @@
 from rest_framework.exceptions import ValidationError
 
-from apps.analysis.config import FOREX_PAIRS, TIMEFRAME_MINUTES
+from apps.analysis.config import TIMEFRAME_MINUTES
+from apps.market_data.services.catalog import supported_symbols
 
 
 def clean_pair(value) -> str:
-    if value not in FOREX_PAIRS:
-        raise ValidationError({"pair": f"Unsupported pair. Choose one of: {', '.join(FOREX_PAIRS)}"})
+    if value not in supported_symbols():
+        raise ValidationError({"pair": "Unsupported market symbol. Choose a listed market."})
     return value
 
 

@@ -33,6 +33,13 @@ class LlmClientTests(SimpleTestCase):
         with mock.patch("requests.post", return_value=FakeResp({"content": [{"type": "text", "text": GOOD}]})):
             self.assertEqual(llm.complete({"a": 1}), GOOD)
 
+    @override_settings(LLM_PROVIDER="google", GOOGLE_API_KEY="k", GOOGLE_MODEL="gemini-test")
+    def test_google_response_parsing(self):
+        data = {"candidates": [{"content": {"parts": [{"text": GOOD}]}}]}
+        with mock.patch("requests.post", return_value=FakeResp(data)) as post:
+            self.assertEqual(llm.complete({"a": 1}), GOOD)
+        self.assertIn("gemini-test:generateContent", post.call_args.args[0])
+
     @override_settings(LLM_PROVIDER="anthropic", ANTHROPIC_API_KEY="k")
     def test_network_failure_falls_back_to_none(self):
         import requests

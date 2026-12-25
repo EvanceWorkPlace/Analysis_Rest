@@ -6,7 +6,7 @@
 <main class="login-card">
   <p class="eyebrow">Johannesburg · SAST</p>
   <h1>Forex Decision Desk</h1>
-  <p class="muted">Decision support for analysts. Not an automated trading bot, not financial advice.</p>
+  <p class="muted">AI-assisted market analysis with optional Deriv execution. Trading starts disabled and demo-only. Not financial advice.</p>
   <form method="post">{% csrf_token %}
     {% if form.errors %}<p class="error" role="alert">Username or password is incorrect.</p>{% endif %}
     <label>Username<input name="username" autocomplete="username" required autofocus></label>

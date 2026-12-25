@@ -90,6 +90,12 @@ class SessionTests(unittest.TestCase):
                                 "2025-01-12 21:45", "2025-01-12 22:00", "2025-01-13 03:00"], tz="UTC")
         self.assertEqual(S.market_open_mask(idx).tolist(), [True, False, False, False, True, True])
 
+    def test_deriv_synthetics_trade_through_weekend(self):
+        idx = pd.DatetimeIndex(["2025-01-11 12:00", "2025-01-12 21:00"], tz="UTC")
+        self.assertEqual(S.market_open_mask(idx, "R_75").tolist(), [True, True])
+        self.assertEqual(S.session_labels(idx, "1HZ80V").tolist(), ["Synthetic 24/7", "Synthetic 24/7"])
+        self.assertEqual(S.rollover_mask(idx, "R_10").tolist(), [False, False])
+
     def test_labels(self):
         idx = pd.DatetimeIndex(["2025-01-07 14:00", "2025-01-07 08:30", "2025-01-07 05:00",
                                 "2025-01-07 19:00", "2025-01-11 10:00"], tz="UTC")

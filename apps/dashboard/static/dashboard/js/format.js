@@ -15,7 +15,7 @@
     sastTime(ts) { return tm.format(toDate(ts)); },
     sastDay(ts) { return dayFmt.format(toDate(ts)); },
     zar(v) { return v == null ? '—' : zar.format(v); },
-    decimals(pair) { return pair.endsWith('/JPY') ? 3 : pair.endsWith('/ZAR') ? 4 : 5; },
+    decimals(pair) { return pair === 'XAU/USD' ? 2 : pair === 'XAG/USD' || pair.endsWith('/JPY') ? 3 : pair.endsWith('/ZAR') ? 4 : 5; },
     price(v, pair) { return v == null ? '—' : Number(v).toFixed(Fx.decimals(pair)); },
     num(v, d = 2) { return v == null || Number.isNaN(v) ? '—' : Number(v).toFixed(d); },
     pct(v, d = 1) { return v == null ? '—' : Number(v).toFixed(d) + '%'; },

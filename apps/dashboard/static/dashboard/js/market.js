@@ -2,7 +2,7 @@
 (function () {
   const { h, clear } = Fx;
   const cfg = JSON.parse(document.getElementById('app-config').textContent);
-  const state = { tf: cfg.scan_timeframe, opps: [], missing: [], pair: null };
+  const state = { tf: cfg.scan_timeframe, opps: [], missing: [], pair: null, markets: [], catalogSource: 'static' };
 
   const dirClass = (d) => (d === 'BUY' ? 'buy' : d === 'SELL' ? 'sell' : 'wait');
   const BASIS = {
@@ -12,8 +12,15 @@
 
   function renderRanking() {
     const list = clear(document.getElementById('rank-list'));
+    const waits = state.opps.filter((item) => item.direction === 'WAIT');
+    const reasons = waits.reduce((counts, item) => {
+      const reason = item.gate_text || item.gate || 'No qualifying setup';
+      counts[reason] = (counts[reason] || 0) + 1;
+      return counts;
+    }, {});
+    const dominantWait = Object.entries(reasons).sort((a, b) => b[1] - a[1])[0];
     document.getElementById('rank-meta').textContent = state.opps.length
-      ? `${state.opps.length} pairs · ${state.tf} · as of ${state.now || ''} SAST` : '';
+      ? `${state.opps.length} pairs · ${state.tf} · as of ${state.now || ''} SAST${dominantWait ? ` · ${waits.length} waiting: ${dominantWait[0]}` : ''}` : '';
     if (!state.opps.length) {
       list.append(h('li', { class: 'empty' }, 'No stored signals yet. Import or ingest candles, then press "Scan market".'));
     }
@@ -30,6 +37,60 @@
             trade ? `score ${Fx.num(o.rule_score, 0)} · R:R ${Fx.num(o.risk_reward)} · ${o.session}` : (o.gate_text || o.lean)))));
     });
     if (state.missing.length) list.append(h('li', { class: 'empty small' }, 'No signal stored for: ' + state.missing.join(', ')));
+  }
+
+  function renderMarketPicker() {
+    const category = document.getElementById('market-category').value;
+    const query = document.getElementById('market-search').value.trim().toLowerCase();
+    const groups = state.markets.filter((group) => !category || group.name === category).map((group) => ({
+      name: group.name,
+      symbols: group.symbols.filter((item) => `${item.symbol} ${item.display_name}`.toLowerCase().includes(query)),
+    })).filter((group) => group.symbols.length);
+    const selectBox = clear(document.getElementById('pair-select'));
+    groups.forEach((group) => {
+      const optionGroup = h('optgroup', { label: group.name });
+      group.symbols.forEach((item) => optionGroup.append(h('option', { value: item.symbol },
+        item.display_name === item.symbol ? item.symbol : `${item.display_name} (${item.symbol})`)));
+      selectBox.append(optionGroup);
+    });
+    const available = groups.flatMap((group) => group.symbols.map((item) => item.symbol));
+    if (!available.length) {
+      state.pair = null;
+      selectBox.append(h('option', { value: '' }, 'No matching markets'));
+      return;
+    }
+    if (!available.includes(state.pair)) state.pair = available.includes(cfg.active_pairs[0]) ? cfg.active_pairs[0] : available[0];
+    selectBox.value = state.pair;
+  }
+
+  async function loadMarkets(refresh = false) {
+    const status = document.getElementById('market-feed-status');
+    status.textContent = refresh ? 'Refreshing market catalogue…' : 'Loading market catalogue…';
+    try {
+      const data = await Api.get('/api/market-data/pairs/' + Api.qs({ refresh: refresh ? '1' : '' }));
+      state.markets = data.markets;
+      state.catalogSource = data.catalog_source;
+      const category = document.getElementById('market-category');
+      const selectedCategory = category.value;
+      clear(category).append(h('option', { value: '' }, 'All markets'));
+      data.markets.forEach((group) => category.append(h('option', { value: group.name }, group.name)));
+      category.value = data.markets.some((group) => group.name === selectedCategory) ? selectedCategory : '';
+      renderMarketPicker();
+      status.textContent = data.catalog_source === 'deriv' ? 'Live Deriv symbols' :
+        `Built-in market list · ${data.catalog_error || 'live catalogue unavailable'}`;
+      status.className = 'muted small' + (data.catalog_source === 'deriv' ? ' feed-live' : '');
+      return true;
+    } catch (error) {
+      status.textContent = 'Could not load market symbols: ' + error.message;
+      status.className = 'error small';
+      return false;
+    }
+  }
+
+  function filterMarkets() {
+    const previous = state.pair;
+    renderMarketPicker();
+    if (state.pair && state.pair !== previous) select(state.pair);
   }
 
   async function loadRanking() {
@@ -100,7 +161,7 @@
   async function loadExplanation(opp, fresh) {
     const box = clear(document.getElementById('explain'));
     box.append(h('h2', {}, 'Analyst explanation'));
-    if (!opp) { box.append(h('p', { class: 'muted' }, 'Press "Scan market" to store this signal; the explanation attaches to a stored signal.')); return; }
+    if (!opp) { box.append(h('p', { class: 'muted' }, 'Scan this pair to attach an explanation to its latest signal.')); return; }
     box.append(h('p', { class: 'muted' }, 'Reading the evidence…'));
     try {
       const d = await Api.get(`/api/ai/signals/${opp.id}/explanation/` + (fresh ? '?refresh=1' : ''));
@@ -122,29 +183,47 @@
     } catch (err) { clear(box).append(h('h2', {}, 'Analyst explanation'), h('p', { class: 'error' }, err.message)); }
   }
 
-  async function select(pair) {
+  async function select(pair, options = {}) {
     state.pair = pair; renderRanking();
+    const pairSelect = document.getElementById('pair-select');
+    if (pairSelect.value !== pair) pairSelect.value = pair;
     document.getElementById('chart-title').textContent = pair + ' · ' + state.tf;
     try {
-      const data = await Api.get('/api/signals/chart/' + Api.qs({ pair, timeframe: state.tf, limit: 250 }));
+      const data = await Api.get('/api/signals/chart/' + Api.qs({ pair, timeframe: state.tf, limit: 250,
+        refresh: options.refresh === false ? undefined : '1' }));
       PriceChart.render(data); renderTicket(data.signal); renderStrip(data.signal);
+      document.getElementById('chart-status').textContent = data.refresh_error
+        ? 'Price refresh unavailable · showing stored candles' : 'Latest closed candle · ' + Fx.sast(data.signal.bar_close_time) + ' SAST';
       const opp = state.opps.find((o) => o.pair === pair);
-      loadExplanation(opp && opp.bar_close_time === data.signal.bar_close_time ? opp : (opp || null));
+      if (options.explanation !== false) loadExplanation(opp || null);
     } catch (e) {
+      document.getElementById('chart-status').textContent = '';
       clear(document.getElementById('ticket')).append(h('h2', {}, 'Trade plan'), h('p', { class: 'error' }, e.message));
+      if (options.quiet !== true) toast(e.message, 'warn');
     }
   }
 
   async function scan() {
+    if (!state.pair) { toast('Choose a market before scanning.', 'warn'); return; }
     const btn = document.getElementById('scan-btn'); btn.disabled = true; btn.textContent = 'Scanning…';
     try {
-      const d = await Api.post('/api/signals/scan/', { timeframe: state.tf });
+      const d = await Api.post('/api/signals/scan/', { timeframe: state.tf, pairs: state.pair ? [state.pair] : [] });
       const errs = Object.keys(d.errors);
-      toast(`Scanned ${d.scanned} pairs` + (errs.length ? ` · ${errs.length} without enough data` : ''), errs.length ? 'warn' : 'ok');
+      const detail = errs.length ? ': ' + Object.values(d.errors).slice(0, 2).join(' · ') : '';
+      toast(`Scanned ${d.scanned} pairs` + (errs.length ? ` · ${errs.length} need data${detail}` : ''), errs.length ? 'warn' : 'ok');
       await loadRanking();
       if (state.pair) select(state.pair);
     } catch (e) { toast(e.message, 'error'); } finally { btn.disabled = false; btn.textContent = 'Scan market'; }
   }
 
-  window.Market = { state, loadRanking, scan, select, setTf(tf) { state.tf = tf; state.pair = null; loadRanking(); } };
+  window.Market = { state, loadMarkets, filterMarkets, loadRanking, scan, select, refreshSelected() {
+    if (state.pair) select(state.pair, { refresh: true, explanation: false, quiet: true });
+  }, showAI() {
+    const opp = state.opps.find((item) => item.pair === state.pair);
+    loadExplanation(opp || null);
+  }, setTf(tf) {
+    state.tf = tf;
+    loadRanking();
+    if (state.pair) select(state.pair);
+  } };
 })();

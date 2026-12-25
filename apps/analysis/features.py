@@ -128,10 +128,10 @@ def build_features(df: pd.DataFrame, pair: str, timeframe: str,
     f = f.join(htf_context(f.index, timeframe, htf or {}, cfg))
     f["atr_median100"] = f["atr"].rolling(100, min_periods=50).median()
     f["atr_ratio"] = f["atr"] / f["atr_median100"]
-    f["session"] = session_labels(f.index)
+    f["session"] = session_labels(f.index, pair)
     f["session_quality"] = session_quality(f["session"].to_numpy())
-    f["market_open"] = market_open_mask(f.index)
-    f["rollover"] = rollover_mask(f.index)
+    f["market_open"] = market_open_mask(f.index, pair)
+    f["rollover"] = rollover_mask(f.index, pair)
     rng = (f["high"] - f["low"]).replace(0, np.nan)
     f["body_ratio"] = (f["close"] - f["open"]).abs() / rng
     f["upper_wick"] = (f["high"] - f[["open", "close"]].max(axis=1)) / rng

@@ -10,7 +10,7 @@ log = logging.getLogger(__name__)
 
 def ingest_pair(pair: str, timeframe: str, outputsize: int = 500, provider=None) -> int:
     """Fetch from the provider and store only NEW closed candles. Returns rows added."""
-    provider = provider or get_provider()
+    provider = provider or get_provider(pair)
     df = provider.fetch(pair, timeframe, outputsize=outputsize)
     last = latest_timestamp(pair, timeframe)
     if last is not None:

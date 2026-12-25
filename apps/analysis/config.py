@@ -15,11 +15,38 @@ ACCOUNT_CURRENCY = "ZAR"
 # Pair universe (merged from the original pair_universe.py / pairs.py).
 FOREX_PAIRS = [
     "USD/ZAR", "EUR/ZAR", "GBP/ZAR",
+    "XAU/USD", "XAG/USD",
     "EUR/USD", "GBP/USD", "USD/JPY", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD",
     "EUR/GBP", "EUR/JPY", "EUR/CHF", "EUR/AUD", "EUR/CAD",
     "GBP/JPY", "GBP/CHF", "GBP/AUD", "GBP/CAD",
     "AUD/JPY", "AUD/NZD", "AUD/CAD", "NZD/JPY", "NZD/CAD", "CAD/JPY",
+    "R_10", "R_25", "R_50", "R_75", "R_100",
+    "1HZ10V", "1HZ15V", "1HZ25V", "1HZ30V", "1HZ50V", "1HZ75V", "1HZ80V", "1HZ90V",
+    "1HZ100V", "1HZ150V", "1HZ200V", "1HZ250V", "BOOM300N", "BOOM500", "BOOM600", "BOOM900",
+    "BOOM1000", "CRASH300N", "CRASH500", "CRASH600", "CRASH900", "CRASH1000",
+    "JD10", "JD25", "JD50", "JD75", "JD100", "stpRNG", "stpRNG2", "stpRNG3", "stpRNG4", "stpRNG5",
+    "RDBEAR", "RDBULL", "USTEC", "VIX",
 ]
+DERIV_PAIRS = {
+    "R_10", "R_25", "R_50", "R_75", "R_100",
+    "1HZ10V", "1HZ15V", "1HZ25V", "1HZ30V", "1HZ50V", "1HZ75V", "1HZ80V", "1HZ90V",
+    "1HZ100V", "1HZ150V", "1HZ200V", "1HZ250V",
+    "BOOM300N", "BOOM500", "BOOM600", "BOOM900", "BOOM1000",
+    "CRASH300N", "CRASH500", "CRASH600", "CRASH900", "CRASH1000",
+    "JD10", "JD25", "JD50", "JD75", "JD100",
+    "stpRNG", "stpRNG2", "stpRNG3", "stpRNG4", "stpRNG5", "RDBEAR", "RDBULL", "USTEC",
+}
+DERIV_24_7_PAIRS = DERIV_PAIRS - {"USTEC"}
+
+MARKET_CATEGORIES = {
+    "Forex": [p for p in FOREX_PAIRS if "/" in p and not p.startswith(("XAU/", "XAG/"))],
+    "Metals": ["XAU/USD", "XAG/USD"],
+    "Volatility indices": sorted(p for p in DERIV_PAIRS if p.startswith(("R_", "1HZ"))),
+    "Boom & Crash": sorted(p for p in DERIV_PAIRS if p.startswith(("BOOM", "CRASH"))),
+    "Jump indices": sorted(p for p in DERIV_PAIRS if p.startswith("JD")),
+    "Step & derived": sorted(p for p in DERIV_PAIRS if p.startswith(("stp", "RDB"))),
+    "Stock indices": ["USTEC", "VIX"],
+}
 
 # Timeframes -> minutes.
 TIMEFRAME_MINUTES = {"5m": 5, "15m": 15, "1h": 60, "4h": 240, "1d": 1440}
@@ -35,13 +62,23 @@ def context_timeframes(base: str) -> list[str]:
 
 
 def pip_size(pair: str) -> float:
-    """Price distance of one pip. JPY-quoted pairs use 0.01, everything else 0.0001."""
+    """Price distance of one pip; metal pip conventions are explicit and broker-dependent."""
+    if pair == "XAU/USD":
+        return 0.01
+    if pair == "XAG/USD":
+        return 0.001
+    if pair in DERIV_PAIRS:
+        return 1.0
+    if "/" not in pair:
+        return 1.0
     return 0.01 if pair.split("/")[1] == "JPY" else 0.0001
 
 
 # Assumed round-trip spread in pips. PLACEHOLDERS - set to your broker's real values.
 DEFAULT_SPREAD_PIPS = {
     "USD/ZAR": 25.0, "EUR/ZAR": 45.0, "GBP/ZAR": 55.0,
+    "XAU/USD": 35.0, "XAG/USD": 5.0,
+    "R_10": 1.0, "R_75": 2.0, "R_100": 2.0, "1HZ80V": 2.0, "USTEC": 2.0, "VIX": 1.0,
 }
 DEFAULT_SPREAD_PIPS_MAJOR = 1.2
 DEFAULT_SPREAD_PIPS_CROSS = 2.0
@@ -50,6 +87,10 @@ DEFAULT_SPREAD_PIPS_CROSS = 2.0
 def assumed_spread_pips(pair: str) -> float:
     if pair in DEFAULT_SPREAD_PIPS:
         return DEFAULT_SPREAD_PIPS[pair]
+    if pair in DERIV_PAIRS:
+        return 2.0
+    if "/" not in pair:
+        return 1.0
     base, quote = pair.split("/")
     majors = {"EUR/USD", "USD/JPY", "GBP/USD", "USD/CHF", "AUD/USD", "USD/CAD", "NZD/USD"}
     return DEFAULT_SPREAD_PIPS_MAJOR if pair in majors else DEFAULT_SPREAD_PIPS_CROSS

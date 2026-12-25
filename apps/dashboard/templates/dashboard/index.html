@@ -2,8 +2,6 @@
 <html lang="en-ZA"><head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Forex Decision Desk</title>
-<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Serif:wght@400;500&display=swap">
 <link rel="stylesheet" href="{% static 'dashboard/css/app.css' %}">
 </head><body>
 <header class="topbar">
@@ -20,24 +18,54 @@
   <button role="tab" class="tab active" data-tab="market">Market</button>
   <button role="tab" class="tab" data-tab="backtest">Backtest</button>
   <button role="tab" class="tab" data-tab="validation">Validation</button>
+  <button role="tab" class="tab" data-tab="trading">Trading</button>
   <button role="tab" class="tab" data-tab="system">System &amp; data</button>
 </nav>
 <div id="toast" class="toast" role="status" hidden></div>
 
 <section id="tab-market" class="panel-tab">
+  <div class="market-toolbar">
+    <label>Market family <select id="market-category"><option value="">All markets</option></select></label>
+    <label>Find a market <input id="market-search" type="search" placeholder="VIX, Volatility 75, EUR/USD"></label>
+    <button class="btn" id="refresh-market-catalog" type="button">Refresh symbols</button>
+    <span id="market-feed-status" class="muted small" role="status">Loading market catalogue…</span>
+  </div>
   <div class="market-grid">
     <aside class="card rank">
       <h2>Ranked opportunities</h2><p class="muted small" id="rank-meta"></p>
       <ol id="rank-list" class="rank-list"></ol>
     </aside>
     <div class="card chart-card">
-      <div class="chart-head"><h2 id="chart-title">Select a pair</h2><div id="chart-legend" class="legend"></div></div>
-      <div id="chart"></div>
-      <div id="signal-strip" class="signal-strip"></div>
+      <div class="chart-head"><div class="chart-controls"><h2 id="chart-title">Select a pair</h2><label class="sr-only" for="pair-select">Chart pair</label><select id="pair-select"></select></div><span id="chart-status" class="muted small"></span><div id="chart-legend" class="legend"></div></div>
+      <nav class="chart-nav" role="tablist" aria-label="Chart views">
+        <button class="chart-tab active" role="tab" aria-selected="true" data-chart-view="chart">Chart</button>
+        <button class="chart-tab" role="tab" aria-selected="false" data-chart-view="ai">AI analysis</button>
+      </nav>
+      <div id="chart-view" class="chart-view">
+        <div class="chart-tools" role="toolbar" aria-label="Chart tools">
+          <button class="chart-tool" data-chart-tool="reset" title="Reset zoom and show all candles">Reset view</button>
+          <button class="chart-tool" data-range-hours="24" title="Show the last 24 hours">1D</button>
+          <button class="chart-tool" data-range-hours="168" title="Show the last 7 days">1W</button>
+          <button class="chart-tool" data-range-hours="720" title="Show the last 30 days">1M</button>
+          <button class="chart-tool" id="fullscreen-chart" title="Open the chart in full screen">Full screen</button>
+          <button class="chart-tool active" data-overlay="ema20" aria-pressed="true" title="Toggle EMA 20">EMA 20</button>
+          <button class="chart-tool active" data-overlay="ema50" aria-pressed="true" title="Toggle EMA 50">EMA 50</button>
+          <button class="chart-tool active" data-overlay="ema200" aria-pressed="true" title="Toggle EMA 200">EMA 200</button>
+          <button class="chart-tool" data-overlay="bb" aria-pressed="false" title="Toggle Bollinger bands">Bollinger</button>
+          <button class="chart-tool active" data-chart-tool="markers" aria-pressed="true" title="Toggle pattern and structure markers">Markers</button>
+          <label class="level-control">Manual level <input id="manual-level-price" type="number" step="any" placeholder="Price"></label>
+          <button class="chart-tool" id="add-manual-level" type="button">Add level</button>
+          <button class="chart-tool" id="clear-manual-levels" type="button">Clear levels</button>
+        </div>
+        <div id="chart"></div>
+        <div id="signal-strip" class="signal-strip"></div>
+      </div>
+      <div id="ai-view" class="ai-view" hidden>
+        <div class="chart-ai-panel" id="explain"><h2>Analyst explanation</h2><p class="muted">Select a pair and scan to load its evidence.</p></div>
+      </div>
     </div>
     <aside class="side">
       <div class="card" id="ticket"><h2>Trade plan</h2><p class="muted">Select a pair from the ranking.</p></div>
-      <div class="card" id="explain"><h2>Analyst explanation</h2><p class="muted">Select a pair to read the evidence.</p></div>
     </aside>
   </div>
 </section>
@@ -57,6 +85,51 @@
   <div class="card"><h2>Machine-learning model</h2><div id="ml-out"></div></div>
 </section>
 
+<section id="tab-trading" class="panel-tab" hidden>
+  <div class="trading-head card">
+    <div><h2>AI trading control</h2><p id="trading-state" class="muted small">Loading account and safeguards…</p></div>
+    <button class="btn danger" id="emergency-stop" type="button">Emergency STOP</button>
+  </div>
+  <div class="trading-grid">
+    <div class="card">
+      <h2>Deriv connection</h2>
+      <p id="deriv-account" class="muted small">No account connected. Demo trading is the default.</p>
+      <form id="deriv-token-form" class="form-row">
+        <label>API token <input id="deriv-token" type="password" autocomplete="new-password" autocapitalize="off" spellcheck="false" required></label>
+        <button class="btn primary" type="submit">Connect account</button>
+        <button class="btn" id="disconnect-deriv" type="button">Disconnect</button>
+      </form>
+      <div class="live-authorization">
+        <label>Type I AUTHORIZE LIVE TRADING to authorize a verified real account
+          <input id="live-confirmation" autocomplete="off" spellcheck="false">
+        </label>
+        <button class="btn" id="authorize-live" type="button">Authorize live account</button>
+      </div>
+      <p class="muted small">The token is encrypted at rest and is never returned to the dashboard. Use a dedicated token with only the permissions you need.</p>
+    </div>
+    <div class="card">
+      <h2>Mode and safeguards</h2>
+      <div id="trading-settings" class="trading-settings"></div>
+      <div class="form-row">
+        <button class="btn primary" id="save-trading-settings" type="button">Save controls</button>
+        <button class="btn" id="resume-trading" type="button">Resume trading</button>
+      </div>
+      <label class="resume-confirm">Type the displayed confirmation to resume
+        <input id="resume-confirmation" autocomplete="off" spellcheck="false">
+      </label>
+      <p class="muted small">Live trading remains disabled until separately authorized. Risk controls cannot guarantee against slippage, gaps, outages, or losses.</p>
+    </div>
+  </div>
+  <div class="card">
+    <div class="trading-section-head"><h2>Signal and orders</h2><button class="btn" id="prepare-signal" type="button">Prepare selected signal</button></div>
+    <div id="trading-orders"></div>
+  </div>
+  <div class="trading-grid">
+    <div class="card"><div class="trading-section-head"><h2>Open positions</h2><button class="btn" id="refresh-positions" type="button">Refresh contracts</button></div><div id="trading-positions"></div></div>
+    <div class="card"><h2>Audit log</h2><div id="trading-audit"></div></div>
+  </div>
+</section>
+
 <section id="tab-system" class="panel-tab" hidden>
   <div class="card"><h2>Market sessions (SAST)</h2><div id="sessions-out"></div></div>
   <div class="card"><h2>Data freshness</h2><div id="data-out"></div></div>
@@ -69,5 +142,6 @@
 <script src="{% static 'dashboard/js/chart.js' %}"></script>
 <script src="{% static 'dashboard/js/market.js' %}"></script>
 <script src="{% static 'dashboard/js/analysis.js' %}"></script>
+<script src="{% static 'dashboard/js/trading.js' %}"></script>
 <script src="{% static 'dashboard/js/app.js' %}"></script>
 </body></html>

@@ -4,6 +4,7 @@ import pandas as pd
 from apps.analysis.config import TIMEFRAME_MINUTES, SignalConfig, context_timeframes
 from apps.analysis.features import build_features
 from apps.analysis.signals import evaluate
+from apps.market_data.providers.twelvedata import ProviderError, get_provider
 from .repository import load_candles
 
 MIN_BARS = 400
@@ -18,9 +19,14 @@ def build_evaluated(pair: str, timeframe: str, cfg: SignalConfig | None = None, 
     cfg = cfg or SignalConfig()
     base = load_candles(pair, timeframe, limit=None if since is not None else max_bars, since=since, until=until)
     if len(base) < MIN_BARS:
+        try:
+            provider = get_provider(pair)
+            source_hint = f"Fetch candles with `python manage.py ingest_candles --pairs {pair} --timeframes {timeframe} --outputsize 500`."
+        except ProviderError as exc:
+            source_hint = f"Market-data provider setup failed: {exc}"
         raise InsufficientData(
             f"{pair} {timeframe}: {len(base)} candles stored, need at least {MIN_BARS}. "
-            "Run ingest_candles or import_candles_csv first.")
+            f"{source_hint} For CSV data, use import_candles_csv.")
     base_min = TIMEFRAME_MINUTES[timeframe]
     htf = {}
     for tf in context_timeframes(timeframe):

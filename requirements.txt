@@ -9,6 +9,8 @@ python-dotenv>=1.0,<2
 gunicorn>=22
 tzdata
 requests>=2.31,<3
+websocket-client>=1.8,<2
+cryptography>=42,<47
 # Analysis / ML (the analysis tests were run against pandas 3.0, numpy 2.4, scikit-learn 1.8)
 numpy>=2.0,<3
 pandas>=3.0,<4

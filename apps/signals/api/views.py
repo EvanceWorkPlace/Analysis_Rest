@@ -1,12 +1,16 @@
 import pandas as pd
 from django.conf import settings
+from django.core.cache import cache
 from rest_framework.response import Response
 from rest_framework.throttling import UserRateThrottle
 from rest_framework.views import APIView
 
 from apps.analysis import sessions
 from apps.analysis.config import FOREX_PAIRS, SignalConfig
+from apps.market_data.app_id import is_valid_deriv_app_id
 from apps.market_data.api.validators import clean_int, clean_pair, clean_timeframe
+from apps.market_data.providers.twelvedata import ProviderError
+from apps.market_data.services.ingest import ingest_pair
 from apps.market_data.services.pipeline import InsufficientData
 from apps.market_data.services.quality import data_quality
 from apps.ml_engine.models import ModelVersion
@@ -68,7 +72,16 @@ class Scan(APIView):
         if not isinstance(raw, list) or len(raw) > len(FOREX_PAIRS):
             return Response({"detail": "pairs must be a list of pair names."}, status=400)
         pairs = [clean_pair(p) for p in raw]
+        refresh_errors = {}
+        for pair in pairs:
+            if not cache.add(f"price-refresh:{pair}:{tf}", True, timeout=60):
+                continue
+            try:
+                ingest_pair(pair, tf, outputsize=500)
+            except ProviderError as exc:
+                refresh_errors[pair] = str(exc)
         out = scan_all(pairs, tf)
+        out["errors"].update(refresh_errors)
         out["signals"].sort(key=rank_key)
         return Response({"scanned": len(out["signals"]), "errors": out["errors"],
                          "opportunities": [serialise(s) for s in out["signals"]]})
@@ -89,6 +102,13 @@ class Chart(APIView):
         pair = clean_pair(request.query_params.get("pair"))
         tf = clean_timeframe(request.query_params.get("timeframe", settings.SCAN_TIMEFRAME))
         limit = clean_int(request.query_params.get("limit"), "limit", 250, 50, 500)
+        refresh_error = False
+        if request.query_params.get("refresh") == "1":
+            if cache.add(f"price-refresh:{pair}:{tf}", True, timeout=60):
+                try:
+                    ingest_pair(pair, tf, outputsize=500)
+                except ProviderError:
+                    refresh_error = True
         try:
             ev, sig, ml_info, stats, cfg = analyse(pair, tf)
         except InsufficientData as exc:
@@ -112,6 +132,7 @@ class Chart(APIView):
                 markers.append({"time": ts, "kind": "sweep", "dir": int(r.sweep), "text": "sweep"})
         return Response({
             "pair": pair, "timeframe": tf, "signal": sig,
+            "refresh_error": refresh_error,
             "candles": [{"time": int(t.timestamp()), "open": r.open, "high": r.high, "low": r.low, "close": r.close}
                         for t, r in view.iterrows()],
             "overlays": {c: series(c) for c in ("ema20", "ema50", "ema200", "bb_upper", "bb_lower")},
@@ -129,6 +150,8 @@ class Status(APIView):
             "data": [data_quality(p, tf) for p in settings.ACTIVE_PAIRS],
             "ml": {"active_model": mv.name if mv else None,
                    "note": "No approved model: confidence falls back to the uncalibrated confluence score." if not mv else ""},
+                 "market_data": {"twelvedata_configured": bool(settings.TWELVE_DATA_API_KEY),
+                        "deriv_configured": is_valid_deriv_app_id(settings.DERIV_APP_ID)},
             "llm_provider": settings.LLM_PROVIDER,
             "disclaimer": "Decision support only. Not financial advice. Past results do not guarantee future results.",
         })

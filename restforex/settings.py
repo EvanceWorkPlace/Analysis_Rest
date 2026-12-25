@@ -50,6 +50,7 @@ INSTALLED_APPS = [
     "apps.ml_engine",
     "apps.ai_agent",
     "apps.dashboard",
+    "apps.trading.apps.TradingConfig",
 ]
 
 MIDDLEWARE = [
@@ -169,7 +170,11 @@ FOREX_DATA_PROVIDER = os.getenv("FOREX_DATA_PROVIDER", "twelvedata")
 TWELVE_DATA_API_KEY = os.getenv("TWELVE_DATA_API_KEY", "")
 TWELVE_DATA_BASE_URL = os.getenv("TWELVE_DATA_BASE_URL", "https://api.twelvedata.com")
 TWELVE_DATA_MAX_PER_MIN = int(os.getenv("TWELVE_DATA_MAX_PER_MIN", "8"))   # free tier limit
-ACTIVE_PAIRS = env_list("ACTIVE_PAIRS", "USD/ZAR,EUR/ZAR,GBP/ZAR,EUR/USD,GBP/USD,USD/JPY")
+DERIV_APP_ID = os.getenv("DERIV_APP_ID", "").strip()
+DERIV_API_KEY = os.getenv("DERIV_API_KEY", "").strip()
+DERIV_TIMEOUT_SECONDS = int(os.getenv("DERIV_TIMEOUT_SECONDS", "15"))
+DERIV_TOKEN_ENCRYPTION_KEY = os.getenv("DERIV_TOKEN_ENCRYPTION_KEY", "").strip()
+ACTIVE_PAIRS = env_list("ACTIVE_PAIRS", "USD/ZAR,EUR/ZAR,GBP/ZAR,XAU/USD,EUR/USD,GBP/USD,USD/JPY,R_10,R_25,R_50,R_75,R_100,1HZ10V,1HZ25V,1HZ50V,1HZ75V,1HZ100V,USTEC")
 SCAN_TIMEFRAME = os.getenv("SCAN_TIMEFRAME", "1h")
 STALE_AFTER_BARS = int(os.getenv("STALE_AFTER_BARS", "3"))
 
@@ -181,11 +186,13 @@ RISK_PER_TRADE_ZAR = float(os.getenv("RISK_PER_TRADE_ZAR", "1000"))
 ML_MODEL_DIR = Path(os.getenv("ML_MODEL_DIR", BASE_DIR / "ml_models"))
 
 # --- LLM explanation (optional; deterministic template is used when unset) -----
-LLM_PROVIDER = os.getenv("LLM_PROVIDER", "none").lower()           # none | openai | anthropic
+LLM_PROVIDER = os.getenv("LLM_PROVIDER", "none").lower()           # none | openai | anthropic | google
 OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "")
 OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4.1-mini")
 ANTHROPIC_API_KEY = os.getenv("ANTHROPIC_API_KEY", "")
 ANTHROPIC_MODEL = os.getenv("ANTHROPIC_MODEL", "claude-sonnet-5-5")
+GOOGLE_API_KEY = os.getenv("GOOGLE_API_KEY", "")
+GOOGLE_MODEL = os.getenv("GOOGLE_MODEL", "gemini-2.5-flash")
 LLM_TIMEOUT_SECONDS = int(os.getenv("LLM_TIMEOUT_SECONDS", "30"))
 
 # --- Celery (optional scheduler) -------------------------------------------------
@@ -203,6 +210,10 @@ CELERY_BEAT_SCHEDULE = {
     "resolve-signals-hourly": {
         "task": "apps.signals.tasks.resolve_signals_task",
         "schedule": 3600.0,
+    },
+    "manage-deriv-trades-every-minute": {
+        "task": "apps.trading.tasks.manage_trading_cycle",
+        "schedule": 60.0,
     },
 }
 
